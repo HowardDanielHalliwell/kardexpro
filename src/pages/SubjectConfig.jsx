@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase, TRIMESTERS, COMPONENT_KINDS } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import ClassroomPanel from '../components/ClassroomPanel'
+import SchoolExcelExport from '../components/SchoolExcelExport'
 
 const SUBJECT_COLORS = ['#1A2D6B', '#F47920', '#0E7490', '#7C3AED', '#16A34A', '#DC2626', '#D97706', '#DB2777']
 
@@ -536,6 +537,8 @@ export default function SubjectConfig() {
               </button>
             )}
           </div>
+
+          <SchoolExcelExport subject={subjects.find((s) => s.id === subjectId)} trimester={trimester} />
         </>
       )}
     </>
