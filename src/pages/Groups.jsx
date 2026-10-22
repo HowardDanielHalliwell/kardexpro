@@ -42,13 +42,19 @@ export default function Groups() {
       setError('Escribe el nombre del grupo (ej. 3° A).')
       return
     }
+    // grade es smallint en la BD: "3°" o "3ro" → 3
+    const gradeNum = parseInt(grade.replace(/\D/g, ''), 10)
+    if (!gradeNum) {
+      setError('Escribe el grado como número (ej. 3).')
+      return
+    }
     setSaving(true)
     const { data, error: err } = await supabase
       .from('groups')
       .insert({
         teacher_id: user.id,
         name: name.trim(),
-        grade: grade.trim() || null,
+        grade: gradeNum,
         school_year: schoolYear.trim(),
       })
       .select()
@@ -96,7 +102,8 @@ export default function Groups() {
               <input
                 id="g-grade"
                 className="input"
-                placeholder="Ej. 3°"
+                placeholder="Ej. 3"
+                inputMode="numeric"
                 value={grade}
                 onChange={(e) => setGrade(e.target.value)}
               />
