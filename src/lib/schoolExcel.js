@@ -82,9 +82,18 @@ export function evaluationSheets(workbook) {
     })
 }
 
-// Raíces de las palabras significativas: "Filosofía" y "PENSAMIENTO FILOSÓFICO" comparten "FILOSO"
+// Raíces de las palabras significativas: "Filosofía" y "PENSAMIENTO FILOSÓFICO"
+// comparten "FILOSO". Las palabras genéricas no cuentan ("Formación Católica"
+// no debe empatar con "FORMACIÓN HUMANA").
+const GENERIC_STEMS = new Set(['FORMAC', 'EDUCAC', 'DESARR'])
 const stems = (s) =>
-  new Set(normalize(s).split(' ').filter((w) => w.length >= 5).map((w) => w.slice(0, 6)))
+  new Set(
+    normalize(s)
+      .split(' ')
+      .filter((w) => w.length >= 5)
+      .map((w) => w.slice(0, 6))
+      .filter((w) => !GENERIC_STEMS.has(w))
+  )
 
 // Hoja que corresponde a la materia: nombre igual (G6), código corto igual
 // (nombre de hoja) o, si es única, la que comparte más palabras con el nombre
