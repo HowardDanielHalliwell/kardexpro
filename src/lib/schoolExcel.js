@@ -73,11 +73,14 @@ export function evaluationSheets(workbook) {
     .filter((ws) => normalize(cellText(ws.getCell(10, COL.name))) === 'NOMBRE DEL ALUMNO' && averageColumn(ws))
     .map((ws) => {
       const avgCol = averageColumn(ws)
+      // B6: "1ra. EVALUACIÓN DEL …" (bachillerato) / "Evaluación del 1er. Trimestre" (secundaria)
+      const period = Number(cellText(ws.getCell('B6')).match(/\d/)?.[0]) || null
       return {
         name: ws.name,
         title: cellText(ws.getCell('G6')).trim(),
         maxEvidences: avgCol - COL.firstEvidence,
         captured: capturedRows(ws, avgCol),
+        period,
       }
     })
 }

@@ -114,3 +114,26 @@ export function parseStudentRows(rows) {
   const header = findHeader(rows)
   return header ? parseWithHeader(rows, header) : parseLoose(rows)
 }
+
+// Clave de un grupo para buscar su hoja en el archivo de listas de la
+// escuela ("S 3°B", "B 2°A"): nivel + año + letra. En bachillerato el grupo
+// se nombra por semestre y la hoja por año: 3er semestre → 2° año.
+function groupKey(group) {
+  const name = normalize(group?.name)
+  const level = /SECUNDARIA/.test(name) ? 'S' : /BACHILLERATO/.test(name) ? 'B' : /PRIMARIA/.test(name) ? 'P' : ''
+  const letter = name.match(/\b([A-Z])$/)?.[1] ?? ''
+  let year = Number(group?.grade) || Number(name.match(/\d/)?.[0]) || 0
+  if (level === 'B' && /SEMESTRE/.test(name)) year = Math.ceil(year / 2)
+  return level && year && letter ? `${level}${year}${letter}` : ''
+}
+
+const sheetKey = (sheetName) => normalize(sheetName).replace(/[^A-Z0-9]/g, '')
+
+// Hoja que corresponde al grupo; si ninguna coincide, la primera con alumnos
+export function guessListSheet(sheets, group) {
+  const key = groupKey(group)
+  const withStudents = sheets.filter((s) => s.students.length > 0)
+  return (key && withStudents.find((s) => sheetKey(s.name) === key)?.name) || withStudents[0]?.name || ''
+}
+
+export const sameName = (a, b) => normalize(cleanName(a)) === normalize(cleanName(b))

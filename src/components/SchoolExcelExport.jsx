@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { evaluationSheets, guessSheet, fillEvaluationSheet } from '../lib/schoolExcel'
 
@@ -26,6 +26,15 @@ export default function SchoolExcelExport({ subject, trimester }) {
   const [sheetName, setSheetName] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
+
+  // Al cambiar de materia con el archivo ya cargado, la hoja se vuelve a
+  // elegir: si no, se llenaría la hoja de la materia anterior
+  useEffect(() => {
+    setSheetName(guessSheet(sheets, subject))
+    setMessage(null)
+  }, [subject?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const selected = sheets.find((s) => s.name === sheetName)
 
   async function handleFile(e) {
     const picked = e.target.files?.[0]
@@ -152,15 +161,24 @@ export default function SchoolExcelExport({ subject, trimester }) {
               ))}
             </select>
           </div>
-          {sheets.find((s) => s.name === sheetName)?.captured > 0 && (
-            <div className="alert alert-info">
-              ⚠ Esta hoja ya tiene calificaciones capturadas en{' '}
-              {sheets.find((s) => s.name === sheetName).captured} alumno(s). En los alumnos que estén en
-              KardexPro se reemplazarán con lo que hay en la app (lo que no hayas capturado aquí quedará vacío).
-              Tu archivo original no se modifica: se descarga una copia.
+          {selected?.period && selected.period !== trimester && (
+            <div className="alert alert-error">
+              ⚠ Este archivo es de la evaluación {selected.period} y estás en el {trimester}° trimestre.
+              Cambia el trimestre arriba o elige el archivo correcto.
             </div>
           )}
-          <button className="btn btn-orange btn-block" onClick={generate} disabled={busy || !sheetName}>
+          {selected?.captured > 0 && (
+            <div className="alert alert-info">
+              ⚠ Esta hoja ya tiene calificaciones capturadas en {selected.captured} alumno(s). En los
+              alumnos que estén en KardexPro se reemplazarán con lo que hay en la app (lo que no hayas
+              capturado aquí quedará vacío). Tu archivo original no se modifica: se descarga una copia.
+            </div>
+          )}
+          <button
+            className="btn btn-orange btn-block"
+            onClick={generate}
+            disabled={busy || !sheetName || (selected?.period && selected.period !== trimester)}
+          >
             {busy ? 'Generando…' : '⬇ Descargar Excel lleno'}
           </button>
         </>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { parseStudentRows } from '../lib/studentList'
+import { parseStudentRows, guessListSheet, sameName } from '../lib/studentList'
 
 export default function GroupDetail() {
   const { groupId } = useParams()
@@ -21,6 +21,9 @@ export default function GroupDetail() {
   const fileInputRef = useRef(null)
   const [preview, setPreview] = useState(null) // [{list_number, full_name}]
   const [importing, setImporting] = useState(false)
+  const [importSheets, setImportSheets] = useState([]) // hojas del archivo con alumnos
+  const [importSheet, setImportSheet] = useState('')
+  const [skipped, setSkipped] = useState(0) // alumnos del archivo que ya están en el grupo
 
   useEffect(() => {
     let cancelled = false
@@ -83,28 +86,44 @@ export default function GroupDetail() {
       const XLSX = await import('xlsx')
       const buffer = await file.arrayBuffer()
       const workbook = XLSX.read(buffer)
-      const sheet = workbook.Sheets[workbook.SheetNames[0]]
-      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false })
-      const parsed = parseStudentRows(rows)
-      if (parsed.length === 0) {
+      // Todas las hojas: el archivo de listas de la escuela trae una por grupo
+      // (y la primera es de bajas)
+      const sheets = workbook.SheetNames.map((name) => ({
+        name,
+        students: parseStudentRows(XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, blankrows: false })),
+      }))
+      const sheetName = guessListSheet(sheets, group)
+      if (!sheetName) {
         setError('No se encontraron alumnos en el archivo. Verifica que tenga una columna con nombres.')
         return
       }
-      // Completa números de lista faltantes de forma consecutiva
-      let next = nextListNumber()
-      const used = new Set(students.map((s) => s.list_number))
-      for (const row of parsed) {
-        if (row.list_number == null || used.has(row.list_number)) {
-          while (used.has(next)) next++
-          row.list_number = next
-        }
-        used.add(row.list_number)
-        next = Math.max(next, row.list_number) + 1
-      }
-      setPreview(parsed)
+      setImportSheets(sheets.filter((s) => s.students.length > 0))
+      selectImportSheet(sheets, sheetName)
     } catch (err) {
       setError('No se pudo leer el archivo: ' + err.message)
     }
+  }
+
+  // Vista previa de una hoja: sin los alumnos que ya están en el grupo y con
+  // números de lista faltantes completados de forma consecutiva
+  function selectImportSheet(sheets, sheetName) {
+    const source = sheets.find((s) => s.name === sheetName)?.students ?? []
+    const fresh = source
+      .filter((r) => !students.some((s) => sameName(s.full_name, r.full_name)))
+      .map((r) => ({ ...r }))
+    let next = nextListNumber()
+    const used = new Set(students.map((s) => s.list_number))
+    for (const row of fresh) {
+      if (row.list_number == null || used.has(row.list_number)) {
+        while (used.has(next)) next++
+        row.list_number = next
+      }
+      used.add(row.list_number)
+      next = Math.max(next, row.list_number) + 1
+    }
+    setImportSheet(sheetName)
+    setSkipped(source.length - fresh.length)
+    setPreview(fresh)
   }
 
   async function confirmImport() {
@@ -286,8 +305,24 @@ export default function GroupDetail() {
         <div className="modal-backdrop" onClick={() => !importing && setPreview(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>Vista previa · {preview.length} alumno{preview.length !== 1 ? 's' : ''}</h3>
+            {importSheets.length > 1 && (
+              <div className="field">
+                <label htmlFor="imp-sheet">Hoja del archivo</label>
+                <select
+                  id="imp-sheet"
+                  className="input"
+                  value={importSheet}
+                  onChange={(e) => selectImportSheet(importSheets, e.target.value)}
+                >
+                  {importSheets.map((s) => (
+                    <option key={s.name} value={s.name}>{s.name} ({s.students.length} alumnos)</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <p className="muted" style={{ marginBottom: 10 }}>
               Revisa la lista. Puedes quitar filas incorrectas antes de confirmar.
+              {skipped > 0 && ` ${skipped} alumno(s) del archivo ya están en el grupo y no se repetirán.`}
             </p>
             <div style={{ overflowX: 'auto', maxHeight: '46dvh', overflowY: 'auto' }}>
               <table className="preview-table">
