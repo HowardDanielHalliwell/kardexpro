@@ -152,6 +152,14 @@ export default function SchoolExcelExport({ subject, trimester }) {
               ))}
             </select>
           </div>
+          {sheets.find((s) => s.name === sheetName)?.captured > 0 && (
+            <div className="alert alert-info">
+              ⚠ Esta hoja ya tiene calificaciones capturadas en{' '}
+              {sheets.find((s) => s.name === sheetName).captured} alumno(s). En los alumnos que estén en
+              KardexPro se reemplazarán con lo que hay en la app (lo que no hayas capturado aquí quedará vacío).
+              Tu archivo original no se modifica: se descarga una copia.
+            </div>
+          )}
           <button className="btn btn-orange btn-block" onClick={generate} disabled={busy || !sheetName}>
             {busy ? 'Generando…' : '⬇ Descargar Excel lleno'}
           </button>

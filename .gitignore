@@ -11,3 +11,8 @@ dev-dist
 
 .vercel
 .env*
+
+# Listas con datos personales de alumnos: nunca al repositorio
+Listas 2027/
+*.xlsx
+*.csv

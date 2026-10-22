@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { supabase, TRIMESTERS, GRADE_STATUSES, CONDUCT_KINDS, pickAverage } from '../lib/supabase'
+import { supabase, TRIMESTERS, GRADE_STATUSES, CONDUCT_KINDS, MAX_SCORE, pickAverage } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 
 function today() {
@@ -129,18 +129,23 @@ export default function ClassRegister() {
   }, [subjectId, trimester])
 
   const activity = useMemo(() => activities.find((a) => a.id === activityId), [activities, activityId])
+  // La base de datos acepta calificaciones de 0 a 10
+  const maxScore = Math.min(Number(activity?.max_score) || MAX_SCORE, MAX_SCORE)
 
   // Guardado optimista: la UI cambia al instante y se revierte solo si falla
   async function setStatus(student, status) {
     const prev = grades[student.id]
     const isSame = prev?.status === status
     const nextStatus = isSame ? 'pending' : status
+    // "Pendiente" no lleva calificación: si se quedara la anterior, contaría en el promedio
     const nextScore =
       nextStatus === 'delivered'
-        ? prev?.score ?? Number(activity?.max_score ?? 0)
+        ? prev?.score ?? maxScore
         : nextStatus === 'missing'
           ? 0
-          : prev?.score ?? null
+          : nextStatus === 'pending'
+            ? null
+            : prev?.score ?? null
 
     const optimistic = { ...(prev ?? { student_id: student.id, activity_id: activityId }), status: nextStatus, score: nextScore }
     setGrades((m) => ({ ...m, [student.id]: optimistic }))
@@ -177,10 +182,9 @@ export default function ClassRegister() {
   async function persistScore(student) {
     const g = grades[student.id]
     if (!g) return
-    const max = Number(activity?.max_score ?? Infinity)
     let score = g.score
-    if (score != null && score > max) {
-      score = max
+    if (score != null && (score > maxScore || score < 0 || Number.isNaN(score))) {
+      score = Number.isNaN(score) ? null : Math.min(Math.max(score, 0), maxScore)
       setGrades((m) => ({ ...m, [student.id]: { ...m[student.id], score } }))
     }
     try {
@@ -354,11 +358,11 @@ export default function ClassRegister() {
                       className="score-input"
                       type="number"
                       min="0"
-                      max={Number(activity?.max_score ?? 100)}
+                      max={maxScore}
                       step="any"
                       inputMode="decimal"
                       aria-label={`Puntuación de ${s.full_name}`}
-                      placeholder={String(Number(activity?.max_score ?? ''))}
+                      placeholder={String(maxScore)}
                       value={g?.score ?? ''}
                       onChange={(e) => setLocalScore(s.id, e.target.value)}
                       onBlur={() => persistScore(s)}

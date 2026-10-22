@@ -29,10 +29,10 @@ export function translateAuthError(error) {
 }
 
 async function ensureProfile(user) {
+  // role se omite: la BD solo acepta 'admin' | 'docente' y pone 'docente' por defecto
   const fallback = {
     id: user.id,
     full_name: user.user_metadata?.full_name || user.email,
-    role: 'teacher',
   }
   try {
     const { data } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle()

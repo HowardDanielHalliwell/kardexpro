@@ -28,6 +28,9 @@ export const supabase = createClient(url ?? 'http://localhost', anonKey ?? 'miss
 
 export const TRIMESTERS = [1, 2, 3]
 
+// Escala de calificación: la base de datos solo acepta scores de 0 a 10
+export const MAX_SCORE = 10
+
 export const COMPONENT_KINDS = [
   { value: 'exam', label: 'Examen' },
   { value: 'simple', label: 'Simple' },

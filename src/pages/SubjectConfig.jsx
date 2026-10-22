@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase, TRIMESTERS, COMPONENT_KINDS } from '../lib/supabase'
+import { supabase, TRIMESTERS, COMPONENT_KINDS, MAX_SCORE } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import ClassroomPanel from '../components/ClassroomPanel'
 import SchoolExcelExport from '../components/SchoolExcelExport'
@@ -213,8 +213,8 @@ export default function SubjectConfig() {
       return
     }
     const max = Number(max_score)
-    if (!Number.isFinite(max) || max <= 0) {
-      setError('La puntuación máxima debe ser mayor que 0.')
+    if (!Number.isFinite(max) || max <= 0 || max > MAX_SCORE) {
+      setError(`La puntuación máxima debe estar entre 1 y ${MAX_SCORE}.`)
       return
     }
     const list = activities[componentId] ?? []
@@ -442,6 +442,7 @@ export default function SubjectConfig() {
                                   className="input"
                                   type="number"
                                   min="1"
+                                  max={MAX_SCORE}
                                   step="any"
                                   inputMode="decimal"
                                   value={activityForm.max_score}

@@ -1,40 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-
-const HEADER_WORDS = /^(no\.?|núm\.?|numero|número|lista|#|nombre(s)?|alumno(s)?|apellido(s)?|estudiante(s)?|nombre completo|correo( electr[oó]nico)?|e-?mail)$/i
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-// Convierte las filas crudas de la hoja en { list_number?, full_name, email? }.
-// Las celdas con forma de correo se reconocen automáticamente, venga o no
-// un encabezado "correo"/"email" en el archivo.
-function parseSheetRows(rows) {
-  const parsed = []
-  for (const row of rows) {
-    const cells = (row ?? []).map((c) => (c == null ? '' : String(c).trim())).filter((c) => c !== '')
-    if (cells.length === 0) continue
-
-    let listNumber = null
-    let email = ''
-    let nameParts = []
-    for (const cell of cells) {
-      const asNumber = Number(cell)
-      if (EMAIL_RE.test(cell)) {
-        if (!email) email = cell.toLowerCase()
-      } else if (listNumber === null && Number.isInteger(asNumber) && asNumber > 0 && asNumber < 500 && cell.length <= 4) {
-        listNumber = asNumber
-      } else if (Number.isNaN(asNumber)) {
-        nameParts.push(cell)
-      }
-    }
-    const fullName = nameParts.join(' ').replace(/\s+/g, ' ').trim()
-    if (!fullName) continue
-    // Descarta filas de encabezado ("No.", "Nombre del alumno", "Correo", etc.)
-    if (nameParts.every((p) => HEADER_WORDS.test(p))) continue
-    parsed.push({ list_number: listNumber, full_name: fullName, email })
-  }
-  return parsed
-}
+import { parseStudentRows } from '../lib/studentList'
 
 export default function GroupDetail() {
   const { groupId } = useParams()
@@ -118,7 +85,7 @@ export default function GroupDetail() {
       const workbook = XLSX.read(buffer)
       const sheet = workbook.Sheets[workbook.SheetNames[0]]
       const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false })
-      const parsed = parseSheetRows(rows)
+      const parsed = parseStudentRows(rows)
       if (parsed.length === 0) {
         setError('No se encontraron alumnos en el archivo. Verifica que tenga una columna con nombres.')
         return
@@ -254,8 +221,8 @@ export default function GroupDetail() {
           📄 Elegir archivo (.xlsx / .csv)
         </button>
         <p className="muted" style={{ marginTop: 8 }}>
-          El archivo puede tener columnas de número de lista, nombre y correo (el correo se
-          detecta solo). Verás una vista previa antes de confirmar.
+          Sirve tu lista propia, el Excel de evaluación de la escuela o la exportación de
+          calificaciones de Classroom (trae los correos). Verás una vista previa antes de confirmar.
         </p>
       </div>
 

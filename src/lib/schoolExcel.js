@@ -57,24 +57,52 @@ function averageColumn(ws) {
   return null
 }
 
+// Alumnos que ya tienen algo capturado (examen, integradora o evidencias):
+// exportar sobre la hoja reemplaza esos datos
+function capturedRows(ws, avgCol) {
+  return studentRows(ws).filter(({ row }) => {
+    const cols = [COL.exam, COL.integradora]
+    for (let c = COL.firstEvidence; c < avgCol; c++) cols.push(c)
+    return cols.some((c) => cellText(ws.getCell(row, c)).trim() !== '')
+  }).length
+}
+
 // Hojas con formato de materia (descarta la de hábitos y la hoja resumen)
 export function evaluationSheets(workbook) {
   return workbook.worksheets
     .filter((ws) => normalize(cellText(ws.getCell(10, COL.name))) === 'NOMBRE DEL ALUMNO' && averageColumn(ws))
-    .map((ws) => ({
-      name: ws.name,
-      title: cellText(ws.getCell('G6')).trim(),
-      maxEvidences: averageColumn(ws) - COL.firstEvidence,
-    }))
+    .map((ws) => {
+      const avgCol = averageColumn(ws)
+      return {
+        name: ws.name,
+        title: cellText(ws.getCell('G6')).trim(),
+        maxEvidences: avgCol - COL.firstEvidence,
+        captured: capturedRows(ws, avgCol),
+      }
+    })
 }
 
-// Hoja que corresponde a la materia: por nombre (G6) o por código corto (nombre de hoja)
+// Raíces de las palabras significativas: "Filosofía" y "PENSAMIENTO FILOSÓFICO" comparten "FILOSO"
+const stems = (s) =>
+  new Set(normalize(s).split(' ').filter((w) => w.length >= 5).map((w) => w.slice(0, 6)))
+
+// Hoja que corresponde a la materia: nombre igual (G6), código corto igual
+// (nombre de hoja) o, si es única, la que comparte más palabras con el nombre
 export function guessSheet(sheets, subject) {
   if (!subject) return ''
   const byTitle = sheets.find((s) => normalize(s.title) === normalize(subject.name))
   if (byTitle) return byTitle.name
   const code = normalize(subject.short_code)
-  return sheets.find((s) => code && normalize(s.name) === code)?.name ?? ''
+  const byCode = sheets.find((s) => code && normalize(s.name) === code)
+  if (byCode) return byCode.name
+
+  const wanted = stems(subject.name)
+  const scored = sheets
+    .map((s) => ({ name: s.name, score: [...stems(s.title)].filter((w) => wanted.has(w)).length }))
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+  if (scored.length === 0 || (scored.length > 1 && scored[0].score === scored[1].score)) return ''
+  return scored[0].name
 }
 
 function studentRows(ws) {

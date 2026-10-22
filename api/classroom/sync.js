@@ -137,7 +137,9 @@ export default async function handler(req, res) {
           .insert({
             component_id: targetComponent.id,
             name: cw.title?.slice(0, 200) || 'Tarea de Classroom',
-            max_score: cw.maxPoints ?? 10,
+            // Se califica en escala 0-10 en KardexPro (la BD no acepta más),
+            // sin importar los puntos que tenga la tarea en Classroom
+            max_score: 10,
             due_date: courseworkDueDateStr(cw),
             google_classroom_coursework_id: cw.id,
             sort_order: nextSortOrder++,
