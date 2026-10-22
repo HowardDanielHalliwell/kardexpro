@@ -24,8 +24,9 @@ const NUMBER_HEADER = /^(NO\.?|N\/P|NUM\.?|NUMERO( DE LISTA)?|#|LISTA)$/
 const EMAIL_HEADER = /CORREO|E-?MAIL/
 const LAST_NAME_HEADER = /^APELLIDOS?$/
 const HEADER_WORDS = /^(no\.?|núm\.?|numero|número|lista|#|nombre(s)?|alumno(s)?|apellido(s)?|estudiante(s)?|nombre completo|correo( electr[oó]nico)?|e-?mail)$/i
-// Filas de cierre: "PROMEDIO GRUPAL", "Promedio del grupo"
-const FOOTER_RE = /^PROMEDIO/
+// Filas donde termina la lista: totales ("PROMEDIO GRUPAL") o secciones que
+// no son alumnos activos ("B A J A S …", "ALUMNOS PENDIENTES DE …")
+const FOOTER_RE = /^(PROMEDIO|BAJAS|B A J A S|ALUMNOS PENDIENTES)/
 
 const cellsOf = (row) => (row ?? []).map((c) => (c == null ? '' : String(c).trim()))
 // Quita marcas que algunas listas agregan al nombre ("NOMBRE *")
@@ -61,10 +62,14 @@ function parseWithHeader(rows, header) {
       if (!name || !lastName) continue // filas "Fecha" / "Puntos" de Classroom
       fullName = `${lastName} ${name}`
     } else {
+      // Un renglón sin nombre después de los alumnos cierra la lista (lo que
+      // sigue son lugares vacíos, conteos o secciones de bajas)
+      if (!name.trim() && parsed.length > 0) break
       fullName = name
     }
     fullName = cleanName(fullName)
-    if (!fullName || !/[a-zA-ZÀ-ÿ]/.test(fullName)) continue
+    // Un nombre real tiene al menos dos palabras ("M"/"H" son conteos por sexo)
+    if (fullName.split(' ').length < 2 || !/[a-zA-ZÀ-ÿ]/.test(fullName)) continue
 
     const numberCell = header.numberCol !== -1 ? Number(cells[header.numberCol]) : NaN
     const listNumber = Number.isInteger(numberCell) && numberCell > 0 ? numberCell : null

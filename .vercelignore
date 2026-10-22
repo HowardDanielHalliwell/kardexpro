@@ -1,0 +1,4 @@
+# Listas con datos personales de alumnos: no se suben a Vercel
+Listas 2027/
+*.xlsx
+*.csv
