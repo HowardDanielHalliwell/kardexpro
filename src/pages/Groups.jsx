@@ -19,6 +19,7 @@ export default function Groups() {
   const [grade, setGrade] = useState('')
   const [schoolYear, setSchoolYear] = useState(defaultSchoolYear())
   const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(null) // grupo en edición; null = crear
 
   useEffect(() => {
     if (!user) return
@@ -35,7 +36,48 @@ export default function Groups() {
       })
   }, [user])
 
-  async function handleCreate(e) {
+  function openCreate() {
+    setEditing(null)
+    setName('')
+    setGrade('')
+    setSchoolYear(defaultSchoolYear())
+    setError('')
+    setShowForm(true)
+  }
+
+  function openEdit(g) {
+    setEditing(g)
+    setName(g.name)
+    setGrade(String(g.grade ?? ''))
+    setSchoolYear(g.school_year)
+    setError('')
+    setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function closeForm() {
+    setShowForm(false)
+    setEditing(null)
+    setName('')
+    setGrade('')
+  }
+
+  async function handleDelete() {
+    if (!window.confirm(
+      `¿Eliminar el grupo «${editing.name}»?\n\nTambién se borrarán sus alumnos, materias y calificaciones. No se puede deshacer.`
+    )) return
+    setSaving(true)
+    const { error: err } = await supabase.from('groups').delete().eq('id', editing.id)
+    setSaving(false)
+    if (err) {
+      setError('No se pudo eliminar el grupo: ' + err.message)
+      return
+    }
+    setGroups((prev) => prev.filter((g) => g.id !== editing.id))
+    closeForm()
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault()
     setError('')
     if (!name.trim()) {
@@ -48,26 +90,19 @@ export default function Groups() {
       setError('Escribe el grado como número (ej. 3).')
       return
     }
+    const fields = { name: name.trim(), grade: gradeNum, school_year: schoolYear.trim() }
     setSaving(true)
-    const { data, error: err } = await supabase
-      .from('groups')
-      .insert({
-        teacher_id: user.id,
-        name: name.trim(),
-        grade: gradeNum,
-        school_year: schoolYear.trim(),
-      })
-      .select()
-      .single()
+    const query = editing
+      ? supabase.from('groups').update(fields).eq('id', editing.id)
+      : supabase.from('groups').insert({ teacher_id: user.id, ...fields })
+    const { data, error: err } = await query.select().single()
     setSaving(false)
     if (err) {
-      setError('No se pudo crear el grupo: ' + err.message)
+      setError(`No se pudo ${editing ? 'guardar' : 'crear'} el grupo: ` + err.message)
       return
     }
-    setGroups((prev) => [data, ...prev])
-    setName('')
-    setGrade('')
-    setShowForm(false)
+    setGroups((prev) => (editing ? prev.map((g) => (g.id === data.id ? data : g)) : [data, ...prev]))
+    closeForm()
   }
 
   return (
@@ -77,14 +112,14 @@ export default function Groups() {
       {error && <div className="alert alert-error">{error}</div>}
 
       {!showForm && (
-        <button className="btn btn-orange btn-block" style={{ marginBottom: 14 }} onClick={() => setShowForm(true)}>
+        <button className="btn btn-orange btn-block" style={{ marginBottom: 14 }} onClick={openCreate}>
           ＋ Nuevo grupo
         </button>
       )}
 
       {showForm && (
-        <form className="card" onSubmit={handleCreate}>
-          <h2>Nuevo grupo</h2>
+        <form className="card" onSubmit={handleSubmit}>
+          <h2>{editing ? 'Editar grupo' : 'Nuevo grupo'}</h2>
           <div className="field">
             <label htmlFor="g-name">Nombre del grupo</label>
             <input
@@ -120,13 +155,24 @@ export default function Groups() {
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn btn-ghost grow" onClick={() => setShowForm(false)}>
+            <button type="button" className="btn btn-ghost grow" onClick={closeForm}>
               Cancelar
             </button>
             <button type="submit" className="btn btn-orange grow" disabled={saving}>
-              {saving ? 'Guardando…' : 'Crear grupo'}
+              {saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear grupo'}
             </button>
           </div>
+          {editing && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-block btn-sm"
+              style={{ color: 'var(--red)', marginTop: 10 }}
+              onClick={handleDelete}
+              disabled={saving}
+            >
+              🗑 Eliminar grupo
+            </button>
+          )}
         </form>
       )}
 
@@ -139,14 +185,24 @@ export default function Groups() {
         </div>
       ) : (
         groups.map((g) => (
-          <Link key={g.id} to={`/grupos/${g.id}`} className="group-card">
-            <span className="badge">{g.grade || g.name?.[0] || 'G'}</span>
-            <span className="info">
-              <b>{g.name}</b>
-              <span className="muted">Ciclo {g.school_year}</span>
-            </span>
-            <span className="arrow" aria-hidden="true">›</span>
-          </Link>
+          <div key={g.id} className="group-card">
+            <Link to={`/grupos/${g.id}`} className="group-link">
+              <span className="badge">{g.grade || g.name?.[0] || 'G'}</span>
+              <span className="info">
+                <b>{g.name}</b>
+                <span className="muted">Ciclo {g.school_year}</span>
+              </span>
+              <span className="arrow" aria-hidden="true">›</span>
+            </Link>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-label={`Editar ${g.name}`}
+              onClick={() => openEdit(g)}
+            >
+              ✏️
+            </button>
+          </div>
         ))
       )}
     </>

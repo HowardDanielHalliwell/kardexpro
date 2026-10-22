@@ -324,6 +324,13 @@ textarea.input { min-height: 80px; resize: vertical; }
   align-items: center;
   justify-content: center;
 }
+.group-card .group-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
 .group-card .info { flex: 1; }
 .group-card .info b { display: block; color: var(--navy); }
 .group-card .arrow { color: var(--muted); font-size: 1.3rem; }
